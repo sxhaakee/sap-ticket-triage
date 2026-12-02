@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAP L1 Ticket Triage</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#15181d; --muted:#5d6570; --line:#e3e6ea; --accent:#1f5fbf;
+          --p1:#b42318; --p2:#b54708; --p3:#475467; --ok:#067647; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:20px 28px; border-bottom:1px solid var(--line); background:var(--card); }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:14px; }
+  main { display:grid; grid-template-columns: 1fr 1.25fr; gap:20px; padding:20px 28px; max-width:1300px; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  label { font-weight:600; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  select, textarea { width:100%; margin-top:6px; font:inherit; border:1px solid var(--line); border-radius:8px; padding:10px; background:#fff; }
+  textarea { min-height:180px; resize:vertical; }
+  button { margin-top:12px; background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 18px; font:600 15px inherit; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  .pill { border-radius:999px; padding:3px 10px; font-size:13px; font-weight:600; border:1px solid var(--line); background:#fafbfc; }
+  .P1 { color:var(--p1); border-color:#fecdca; background:#fef3f2; }
+  .P2 { color:var(--p2); border-color:#fedf89; background:#fffaeb; }
+  .P3 { color:var(--p3); }
+  .L1 { color:var(--ok); border-color:#abefc6; background:#ecfdf3; }
+  .L2 { color:var(--p2); border-color:#fedf89; background:#fffaeb; }
+  h2 { font-size:22px; margin:0 0 6px; }
+  h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:18px 0 6px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  td { border-top:1px solid var(--line); padding:6px 8px 6px 0; vertical-align:top; }
+  td:first-child { font-family:ui-monospace, Menlo, monospace; font-weight:600; white-space:nowrap; width:1%; padding-right:14px; }
+  ol, ul { margin:0; padding-left:20px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .reply { white-space:pre-wrap; border:1px solid var(--line); border-radius:8px; padding:12px; background:#fafbfc; }
+  .why code { background:#eef2f7; padding:1px 6px; border-radius:4px; font-size:13px; }
+  .empty { color:var(--muted); padding:40px 0; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SAP L1 Ticket Triage</h1>
+  <p>Paste an incident. Rules classify it and pull the runbook; an LLM only drafts the reply, which an analyst approves before sending.</p>
+</header>
+<main>
+  <section class="card">
+    <label for="sample">Sample tickets</label>
+    <select id="sample"><option value="">Choose a sample…</option></select>
+    <div style="height:14px"></div>
+    <label for="ticket">Ticket text</label>
+    <textarea id="ticket" placeholder="e.g. Inbound ORDERS IDoc 0000004512398 in status 51, sales order not created"></textarea>
+    <button id="go">Triage ticket</button>
+    <p class="muted" id="timing"></p>
+  </section>
+  <section class="card" id="out"><div class="empty">Triage result appears here.</div></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+fetch('/api/samples').then(r => r.json()).then(list => {
+  list.forEach((s, i) => { const o = document.createElement('option'); o.value = i; o.textContent = s.text.slice(0, 80) + '…'; $('#sample').appendChild(o); });
+  $('#sample').onchange = e => { if (e.target.value !== '') $('#ticket').value = list[e.target.value].text; };
+});
+$('#go').onclick = async () => {
+  const text = $('#ticket').value.trim(); if (!text) return;
+  $('#go').disabled = true; $('#go').textContent = 'Triaging…';
+  try {
+    const r = await fetch('/api/triage', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
+    const {triage:t, reply, timing_ms} = await r.json();
+    const ids = Object.entries(t.extracted).map(([k,v]) => `<span class="pill">${esc(k.replace('_',' '))}: ${esc(v.join(', '))}</span>`).join(' ');
+    $('#out').innerHTML = `
+      <div class="row"><span class="pill ${t.priority}">${t.priority}</span><span class="pill ${t.route}">Route: ${t.route}</span>
+        <span class="pill">confidence ${t.confidence}</span></div>
+      <h2>${esc(t.label)}</h2>
+      <p class="why muted">Matched: ${t.matched.map(m => `<code>${esc(m)}</code>`).join(' ') || 'nothing'} · Priority: ${esc(t.priority_reason)}</p>
+      ${ids ? `<div class="row">${ids}</div>` : ''}
+      ${Object.keys(t.tcodes).length ? `<h3>Check first</h3><table>${Object.entries(t.tcodes).map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
+      <h3>Runbook</h3><ol>${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+      ${t.causes.length ? `<h3>Likely causes</h3><ul>${t.causes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+      ${t.missing_info.length ? `<h3>Ask the user for</h3><ul>${t.missing_info.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+      <h3>Escalate when</h3><p>${esc(t.escalate)}</p>
+      <h3>Draft reply <span class="muted">(${esc(reply.source)}) · review before sending</span></h3>
+      <div class="reply" contenteditable="true">${esc(reply.text)}</div>`;
+    $('#timing').textContent = `Rules: ${timing_ms.rules} ms · total with reply draft: ${timing_ms.total} ms`;
+  } catch (e) { $('#out').innerHTML = `<div class="empty">Error: ${esc(e)}</div>`; }
+  $('#go').disabled = false; $('#go').textContent = 'Triage ticket';
+};
+</script>
+</body>
+</html>

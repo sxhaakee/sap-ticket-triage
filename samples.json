@@ -1,0 +1,14 @@
+[
+ {"expected": "idoc_error", "expected_priority": "P2", "text": "Urgent: inbound ORDERS IDoc 0000004512398 from customer EDI is in status 51, sales order not created. Customer is waiting for confirmation."},
+ {"expected": "batch_job", "expected_priority": "P2", "text": "The nightly batch job ZFI_AUTO_CLEARING was cancelled again in SM37. Month-end close starts tomorrow."},
+ {"expected": "authorization", "expected_priority": "P3", "text": "Getting 'You are not authorized to use transaction ME21N' when creating a purchase order. User ID: RKUMAR01"},
+ {"expected": "short_dump", "expected_priority": "P3", "text": "Report for open deliveries gives a runtime error TIME_OUT after a few minutes. Happens every time with the full date range."},
+ {"expected": "posting_period", "expected_priority": "P2", "text": "Cannot post vendor invoice in MIRO: posting period 011 2026 is not open for company code 1000. Blocking payments."},
+ {"expected": "credit_block", "expected_priority": "P2", "text": "Sales order 10004567 is on credit block, delivery cannot be created and the truck is at the dock."},
+ {"expected": "pricing_error", "expected_priority": "P3", "text": "Pricing error on sales order 10004890 item 20: condition PR00 missing, order shows as incomplete."},
+ {"expected": "transport", "expected_priority": "P3", "text": "Transport DEVK904512 failed to import into QAS with return code 8, please check."},
+ {"expected": "locked_record", "expected_priority": "P3", "text": "Material 50001234 is locked by user JSMITH, I can't change the MRP view. He is on leave."},
+ {"expected": "user_locked", "expected_priority": "P3", "text": "My user is locked after wrong password attempts, cannot log in to PRD."},
+ {"expected": "idoc_error", "expected_priority": "P1", "text": "All users report outbound INVOIC IDocs stuck in status 02 since 6am, production down for billing to EDI customers."},
+ {"expected": "unknown", "expected_priority": "P3", "text": "The Fiori launchpad tile for my approvals looks different since yesterday."}
+]
